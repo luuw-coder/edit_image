@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PixelForge - Trình chỉnh sửa ảnh</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ============ TOP BAR ============ -->
+<header id="topbar">
+  <div class="brand">🎨 PixelForge</div>
+  <div class="top-actions">
+    <button id="btnNew" title="Canvas mới (Ctrl+N)">Mới</button>
+    <button id="btnOpen" title="Mở ảnh (Ctrl+O)">Mở ảnh</button>
+    <select id="selFilter" title="Bộ lọc / Chỉnh màu nhanh">
+      <option value="">Bộ lọc &amp; Màu…</option>
+      <option value="brightness">Độ sáng</option>
+      <option value="contrast">Tương phản</option>
+      <option value="saturation">Độ bão hòa</option>
+      <option value="hue">Màu sắc (Hue)</option>
+      <option value="blur">Làm mờ (Blur)</option>
+      <option value="grayscale">Trắng đen</option>
+      <option value="invert">Đảo màu</option>
+      <option value="sepia">Nâu cổ điển</option>
+      <option value="sharpen">Làm nét</option>
+    </select>
+    <button id="btnMagicCut" title="Xóa nền thông minh AI-lite: tách chủ thể, xóa phông">✂️ Xóa nền</button>
+    <button id="btnUpscale" title="Phóng to ảnh 2x / 4x siêu phân giải (không vỡ hạt)">🔍 Phóng to</button>
+    <span class="sep"></span>
+    <button id="btnUndo" title="Hoàn tác (Ctrl+Z)">↶</button>
+    <button id="btnRedo" title="Làm lại (Ctrl+Shift+Z)">↷</button>
+    <span class="sep"></span>
+    <button id="btnSaveProj" title="Lưu dự án .json">💾 Dự án</button>
+    <button id="btnLoadProj" title="Mở dự án .json">📂 Mở DS</button>
+    <button id="btnExport" class="primary" title="Xuất PNG/JPG (Ctrl+E)">⬇ Xuất file</button>
+  </div>
+</header>
+
+<!-- ============ TOOL OPTIONS BAR ============ -->
+<div id="optionsbar">
+  <span id="optToolName" class="opt-title">Di chuyển</span>
+  <div id="optContainer" class="opt-items"><!-- populated by JS --></div>
+  <div class="opt-right">
+    <label class="fg-swatch" title="Màu foreground">
+      <input type="color" id="fgColor" value="#ff5a5f">
+      <span>Màu</span>
+    </label>
+    <div id="recentSwatches" title="Màu gần đây"></div>
+  </div>
+</div>
+
+<!-- ============ MAIN ============ -->
+<main id="main">
+
+  <!-- LEFT TOOLBOX -->
+  <aside id="toolbox">
+    <button class="tool" data-tool="move"        title="Di chuyển / Chọn layer (V)"><b>V</b> Di chuyển</button>
+    <button class="tool" data-tool="rectselect"  title="Chọn chữ nhật (R)"><b>R</b> CN</button>
+    <button class="tool" data-tool="ellipseselect" title="Chọn elip (E)"><b>E</b> Elip</button>
+    <button class="tool" data-tool="lasso"       title="Chọn tự do Lasso (L)"><b>L</b> Lasso</button>
+    <button class="tool" data-tool="wand"        title="Magic Wand - chọn vùng màu tương đồng (W)"><b>W</b> Wand</button>
+    <hr>
+    <button class="tool" data-tool="brush"       title="Cọ vẽ mềm (B)"><b>B</b> Cọ</button>
+    <button class="tool" data-tool="pencil"      title="Bút cứng (N)"><b>N</b> Bút</button>
+    <button class="tool" data-tool="eraser"      title="Tẩy (Shift+B)"><b>⌫</b> Tẩy</button>
+    <button class="tool" data-tool="fill"        title="Tô màu vùng kín (G)"><b>G</b> Tô</button>
+    <button class="tool" data-tool="gradient"    title="Chuyển sắc (Ctrl+G)"><b>~</b> Sắc</button>
+    <button class="tool" data-tool="smudge"      title="Làm nhoè nét (S)"><b>S</b> Nhòe</button>
+    <button class="tool" data-tool="clone"       title="Nhân bản (C) - Ctrl/Alt click để lấy mẫu"><b>C</b> Clone</button>
+    <hr>
+    <button class="tool" data-tool="text"        title="Chữ (T)"><b>T</b> Chữ</button>
+    <button class="tool" data-tool="line"        title="Đường thẳng"><b>\</b> Line</button>
+    <button class="tool" data-tool="shape"       title="Hình chữ nhật bo góc"><b>□</b> HCN</button>
+    <button class="tool" data-tool="polygon"     title="Đa giác"><b>⬡</b> Đa giác</button>
+    <hr>
+    <button class="tool" data-tool="eyedropper"  title="Hút màu (I)"><b>I</b> Hút</button>
+    <button class="tool" data-tool="crop"        title="Cắt ảnh (C)"><b>⛶</b> Crop</button>
+    <button class="tool" data-tool="transform"   title="Biến đổi (Ctrl+T)"><b>⇄</b> Transform</button>
+    <button class="tool" data-tool="hand"        title="Pan (Space giữ tạm thời)"><b>✋</b> Pan</button>
+  </aside>
+
+  <!-- CENTER CANVAS -->
+  <section id="workspace">
+    <canvas id="view"></canvas>
+    <div id="emptyHint">
+      <p>Không có gì ở đây 👀</p>
+      <p><b>Mới</b> để tạo canvas · <b>Mở ảnh</b> để nạp ảnh từ máy</p>
+      <p style="opacity:.6;font-size:12px">Giữ <kbd>Space</kbd> + kéo để di chuyển · <kbd>Ctrl/Cmd</kbd>+Scroll để zoom</p>
+    </div>
+  </section>
+
+  <!-- RIGHT PANELS -->
+  <aside id="rightpanel">
+    <div class="panel" id="panel-layers">
+      <div class="panel-head">Layers <button id="btnAddLayer" title="Thêm layer">＋</button></div>
+      <ul id="layerList"></ul>
+      <div class="layer-controls">
+        <label>Opacity <input type="range" id="layerOpacity" min="0" max="100" value="100"><span id="layerOpacityVal">100%</span></label>
+        <label>Blend
+          <select id="layerBlend">
+            <option value="source-over">Normal</option>
+            <option value="multiply">Multiply</option>
+            <option value="screen">Screen</option>
+            <option value="overlay">Overlay</option>
+            <option value="darken">Darken</option>
+            <option value="lighten">Lighten</option>
+          </select>
+        </label>
+        <div class="layer-btns">
+          <button id="btnDupLayer" title="Nhân đôi">Duplicate</button>
+          <button id="btnMergeDown" title="Gộp xuống dưới">Merge ↓</button>
+          <button id="btnFlatten" title="Gộp tất cả">Flatten</button>
+          <button id="btnDelLayer" title="Xóa">Delete</button>
+        </div>
+        <div class="mask-btns">
+          <button id="btnAddMask" title="Thêm Layer Mask (tô đen=ẩn, trắng=hiện)">+ Mask</button>
+          <button id="btnClip" title="Clipping Mask vào layer dưới">Clipping</button>
+          <button id="btnDelMask" title="Xóa mask">− Mask</button>
+        </div>
+      </div>
+      <div class="styles-box">
+        <div class="panel-sub">Layer Styles</div>
+        <label class="chk"><input type="checkbox" id="stShadowOn"> Drop Shadow</label>
+        <div class="style-grid">
+          <input type="color" id="stShadowColor" value="#000000">
+          <input type="number" id="stShadowX" value="4" title="X offset">
+          <input type="number" id="stShadowY" value="4" title="Y offset">
+          <input type="number" id="stShadowBlur" value="8" min="0" title="Blur">
+        </div>
+        <label class="chk"><input type="checkbox" id="stStrokeOn"> Stroke</label>
+        <div class="style-grid">
+          <input type="color" id="stStrokeColor" value="#ffffff">
+          <input type="number" id="stStrokeW" value="3" min="1" title="Width">
+        </div>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<!-- ============ STATUS BAR ============ -->
+<footer id="statusbar">
+  <span id="stCoords">x: – y: –</span>
+  <span id="stSelInfo"></span>
+  <span id="stDocSize"></span>
+  <span id="stMsg"></span>
+  <span class="grow"></span>
+  <span id="stZoom">100%</span>
+  <button id="btnZoomOut" title="Thu nhỏ (-)">−</button>
+  <button id="btnZoomFit" title="Vừa khung (0)">Fit</button>
+  <button id="btnZoomIn" title="Phóng to (+)">+</button>
+</footer>
+
+<!-- ============ MODALS ============ -->
+<div class="modal-backdrop hidden" id="mbBackdrop">
+
+  <!-- New document -->
+  <div class="modal hidden" id="mNew">
+    <h3>Canvas mới</h3>
+    <label>Chiều rộng <input type="number" id="nwW" value="1280"></label>
+    <label>Chiều cao <input type="number" id="nwH" value="720"></label>
+    <label>Nền
+      <select id="nwBg"><option value="white">Trắng</option><option value="transparent">Trong suốt</option><option value="black">Đen</option></select>
+    </label>
+    <div class="modal-btns"><button id="nwOk" class="primary">Tạo</button><button class="cancel">Hủy</button></div>
+  </div>
+
+  <!-- Export -->
+  <div class="modal hidden" id="mExport">
+    <h3>Xuất file</h3>
+    <label>Định dạng
+      <select id="exFmt"><option value="png">PNG (giữ trong suốt)</option><option value="jpg">JPG</option><option value="webp">WebP</option></select>
+    </label>
+    <label id="exQWrap">Chất lượng <input type="range" id="exQuality" min="10" max="100" value="92"><span id="exQVal">92%</span></label>
+    <label>Kích thước ×&nbsp;<select id="exScale"><option value="1">100%</option><option value="2">200%</option><option value="0.5">50%</option></select></label>
+    <label>Tên file <input type="text" id="exName" value="image"></label>
+    <div class="modal-btns"><button id="exOk" class="primary">Tải xuống</button><button class="cancel">Hủy</button></div>
+  </div>
+
+  <!-- Filter preview -->
+  <div class="modal hidden" id="mFilter">
+    <h3 id="mfTitle">Bộ lọc</h3>
+    <label id="mfSliderWrap"><span id="mfLabel">Cường độ</span>
+      <input type="range" id="mfRange" min="-100" max="100" value="0"></label>
+    <div class="preview-wrap"><canvas id="mfPreview"></canvas></div>
+    <div class="modal-btns"><button id="mfApply" class="primary">Áp dụng</button><button class="cancel">Hủy</button></div>
+  </div>
+
+  <!-- Magic background removal -->
+  <div class="modal hidden" id="mMagic">
+    <h3>✂️ Xóa nền thông minh</h3>
+    <p class="hint">Tự động tách chủ thể và xóa phông. Nếu chưa chuẩn, dùng bút <b>Giữ lại</b>/<b>Xóa bỏ</b> để tô tinh chỉnh — chỉ áp lên vùng bạn tô, không lan sang màu gần giống.</p>
+    <div class="magic-tools">
+      <button class="mt active" data-mt="keep">🖌 Giữ lại (giữ chủ thể)</button>
+      <button class="mt" data-mt="erase">🧹 Xóa bỏ (xóa thêm)</button>
+      <button class="mt" data-mt="click">🎯 Bấm chọn vùng nền (xóa vùng liền kề)</button>
+      <button class="mt" data-mt="auto">✨ Tự động lại</button>
+      <label class="mt-lbl">Độ nhạy <input type="range" id="mgSens" min="1" max="100" value="50"></label>
+      <label class="mt-lbl">Bút <input type="range" id="mgBrush" min="5" max="120" value="40"></label>
+    </div>
+    <div class="preview-wrap"><canvas id="mgPreview"></canvas></div>
+    <div class="modal-btns"><button id="mgApply" class="primary">✅ Áp dụng (xóa nền)</button><button class="cancel">Hủy</button></div>
+  </div>
+
+  <!-- Upscale -->
+  <div class="modal hidden" id="mUp">
+    <h3>🔍 Phóng to ảnh (Super-resolution)</h3>
+    <p class="hint">Từ 1 pixel thành 4 pixel (2×) hoặc 16 pixel (4×). Dùng nội suy Lanczos + làm nét thích ứng nên ảnh phóng to <b>không vỡ hạt răng cưa</b> như trình duyệt mặc định.</p>
+    <label>Hệ số
+      <select id="upFactor"><option value="2">2× (1px → 4px)</option><option value="4">4× (1px → 16px)</option></select>
+    </label>
+    <label>Làm nét <input type="range" id="upSharp" min="0" max="100" value="35"><span id="upSharpVal">35%</span></label>
+    <div class="up-stats" id="upStats"></div>
+    <div class="modal-btns"><button id="upApply" class="primary">Phóng to</button><button class="cancel">Hủy</button></div>
+  </div>
+
+</div>
+
+<input type="file" id="fileImg" accept="image/*" class="hidden">
+<input type="file" id="fileProj" accept=".json,application/json" class="hidden">
+
+<script src="js/utils.js"></script>
+<script src="js/filters.js"></script>
+<script src="js/magic.js"></script>
+<script src="js/upscale.js"></script>
+<script src="js/history.js"></script>
+<script src="js/selection.js"></script>
+<script src="js/layerManager.js"></script>
+<script src="js/canvasManager.js"></script>
+<script src="js/tools.js"></script>
+<script src="js/storage.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
